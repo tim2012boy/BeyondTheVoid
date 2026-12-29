@@ -1,12 +1,15 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "pattern": ["OIO", "CSC", "ODO"],
-  "key": {
-    "O": {"item": "minecraft:obsidian"},
-    "I": {"item": "minecraft:iron_ingot"},
-    "C": {"item": "beyondthevoid:ancient_rune"},
-    "S": {"item": "beyondthevoid:space_core"},
-    "D": {"item": "minecraft:diamond"}
-  },
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {"item": "beyondthevoid:space_core"},
+    {"item": "beyondthevoid:ancient_rune"},
+    {"item": "minecraft:obsidian"},
+    {"item": "minecraft:obsidian"},
+    {"item": "minecraft:obsidian"},
+    {"item": "minecraft:obsidian"},
+    {"item": "minecraft:iron_ingot"},
+    {"item": "minecraft:iron_ingot"},
+    {"item": "minecraft:diamond"}
+  ],
   "result": {"item": "beyondthevoid:pocket_heart", "count": 1}
 }
