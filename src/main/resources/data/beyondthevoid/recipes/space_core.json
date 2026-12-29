@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": ["VDV", "DND", "VDV"],
+  "key": {
+    "V": {"item": "beyondthevoid:void_shard"},
+    "D": {"item": "minecraft:diamond_block"},
+    "N": {"item": "minecraft:nether_star"}
+  },
+  "result": {"item": "beyondthevoid:space_core", "count": 1}
+}
