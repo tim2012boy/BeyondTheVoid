@@ -109,6 +109,9 @@ public final class PortalTravelHandler {
             island = new BlockPos(ownerData.getInt("island_x"), ISLAND_Y, ownerData.getInt("island_z"));
         }
 
+        data.putString("island_owner", ownerId.toString());
+        rootData.put(TAG, data);
+
         Entity changed = player.changeDimension(pocket);
         if (changed != null) {
             changed.teleportTo(island.getX() + 0.5D, ISLAND_Y + 2.0D, island.getZ() + 0.5D);
@@ -136,6 +139,9 @@ public final class PortalTravelHandler {
             player.displayClientMessage(Component.literal("Измерение возвращения недоступно."), true);
             return;
         }
+        data.remove("island_owner");
+        data.remove("visit_owner");
+        player.getPersistentData().put(TAG, data);
         Entity changed = player.changeDimension(destination);
         if (changed != null) {
             changed.teleportTo(data.getDouble("return_x"), data.getDouble("return_y"), data.getDouble("return_z"));
