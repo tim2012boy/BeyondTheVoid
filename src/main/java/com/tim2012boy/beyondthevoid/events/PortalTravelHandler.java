@@ -58,8 +58,39 @@ public final class PortalTravelHandler {
     }
 
     private static void enterPocket(net.minecraft.server.level.ServerPlayer player, ServerLevel pocket, CompoundTag data) {
+        UUID ownerId = player.getUUID();
+        String selectedOwner = data.getString("visit_owner");
+        if (!selectedOwner.isEmpty()) {
+            try { ownerId = UUID.fromString(selectedOwner); }
+            catch (IllegalArgumentException ignored) { data.remove("visit_owner"); ownerId = player.getUUID(); }
+        }
+
+        net.minecraft.server.level.ServerPlayer islandOwner = player.server.getPlayerList().getPlayer(ownerId);
+        if (islandOwner == null) {
+            if (!ownerId.equals(player.getUUID())) {
+                player.displayClientMessage(Component.literal("Владелец острова должен быть в сети, чтобы ты мог посетить его."), true);
+                return;
+            }
+            islandOwner = player;
+        }
+
+        CompoundTag ownerRoot = islandOwner.getPersistentData();
+        CompoundTag ownerData = ownerRoot.getCompound(TAG);
+        ownerRoot.put(TAG, ownerData);
+        if (!ownerId.equals(player.getUUID())) {
+            net.minecraft.nbt.ListTag invites = ownerData.getList("invited_players", 8);
+            boolean allowed = false;
+            for (int i = 0; i < invites.size(); i++) {
+                if (invites.getString(i).equals(player.getUUID().toString())) { allowed = true; break; }
+            }
+            if (!allowed) {
+                data.remove("visit_owner");
+                player.displayClientMessage(Component.literal("Твоё приглашение больше не действует."), true);
+                return;
+            }
+        }
+
         ServerLevel source = player.serverLevel();
-        BlockPos sourcePos = player.blockPosition();
         data.putString("return_dimension", source.dimension().location().toString());
         data.putDouble("return_x", player.getX());
         data.putDouble("return_y", player.getY());
@@ -67,14 +98,15 @@ public final class PortalTravelHandler {
         data.putFloat("return_yaw", player.getYRot());
         data.putFloat("return_pitch", player.getXRot());
 
-        BlockPos island = islandOrigin(player.getUUID());
-        if (!data.getBoolean("island_generated")) {
+        BlockPos island = islandOrigin(ownerId);
+        if (!ownerData.getBoolean("island_generated")) {
             generateIsland(pocket, island);
-            data.putBoolean("island_generated", true);
-            data.putInt("island_x", island.getX());
-            data.putInt("island_z", island.getZ());
+            ownerData.putBoolean("island_generated", true);
+            ownerData.putInt("island_x", island.getX());
+            ownerData.putInt("island_z", island.getZ());
+            ownerRoot.put(TAG, ownerData);
         } else {
-            island = new BlockPos(data.getInt("island_x"), ISLAND_Y, data.getInt("island_z"));
+            island = new BlockPos(ownerData.getInt("island_x"), ISLAND_Y, ownerData.getInt("island_z"));
         }
 
         Entity changed = player.changeDimension(pocket);
@@ -83,7 +115,10 @@ public final class PortalTravelHandler {
             changed.setYRot(0.0F);
             changed.setXRot(0.0F);
         }
-        player.displayClientMessage(Component.literal("Добро пожаловать в своё подпространство."), true);
+        String ownerName = islandOwner.getGameProfile().getName();
+        player.displayClientMessage(Component.literal(ownerId.equals(player.getUUID())
+            ? "Добро пожаловать в своё подпространство."
+            : "Ты прибыл на остров игрока " + ownerName + "."), true);
     }
 
     private static void returnToSavedPosition(net.minecraft.server.level.ServerPlayer player, MinecraftServer server, CompoundTag data) {
