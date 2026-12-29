@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "OSO",
+    "SVS",
+    "OSO"
+  ],
+  "key": {
+    "O": { "item": "minecraft:obsidian" },
+    "S": { "item": "minecraft:stone_bricks" },
+    "V": { "item": "beyondthevoid:void_shard" }
+  },
+  "result": {
+    "item": "beyondthevoid:spatial_stone",
+    "count": 4
+  }
+}
