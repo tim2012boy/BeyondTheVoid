@@ -82,6 +82,8 @@ public final class BeyondCommands {
         CompoundTag targetData = target.getPersistentData().getCompound(ROOT);
         if (targetData.getString(VISIT_OWNER).equals(owner.getUUID().toString())) {
             targetData.remove(VISIT_OWNER);
+            targetData.remove("island_owner");
+            target.getPersistentData().put(ROOT, targetData);
         }
         target.sendSystemMessage(Component.literal("Твой доступ к острову " + owner.getGameProfile().getName() + " отозван."));
         source.sendSuccess(() -> Component.literal("Приглашение игрока " + target.getGameProfile().getName() + " отменено."), false);
