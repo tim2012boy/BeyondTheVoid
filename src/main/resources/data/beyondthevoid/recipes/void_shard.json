@@ -1,10 +1,9 @@
 {
   "type": "minecraft:crafting_shaped",
-  "pattern": ["AEA", "GTG", "AEA"],
+  "pattern": ["AEA", "ETE", "AEA"],
   "key": {
     "A": {"item": "minecraft:amethyst_shard"},
     "E": {"item": "beyondthevoid:ether_dust"},
-    "G": {"item": "minecraft:air"},
     "T": {"item": "minecraft:ghast_tear"}
   },
   "result": {"item": "beyondthevoid:void_shard", "count": 1}
