@@ -27,11 +27,7 @@ public final class PortalActivationHandler {
         if (!held.is(ModItems.POCKET_HEART.get())) return;
 
         Level level = event.getLevel();
-        if (level.isClientSide) {
-            event.setCancellationResult(InteractionResult.SUCCESS);
-            event.setCanceled(true);
-            return;
-        }
+        if (level.isClientSide) return;
 
         Frame frame = findFrame(level, event.getPos());
         if (frame == null) {
