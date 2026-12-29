@@ -1,0 +1,145 @@
+package com.tim2012boy.beyondthevoid.events;
+
+import com.tim2012boy.beyondthevoid.registry.ModBlocks;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.UUID;
+
+@Mod.EventBusSubscriber(modid = "beyondthevoid")
+public final class PortalTravelHandler {
+    private static final String TAG = "BeyondTheVoid";
+    private static final String POCKET_DIMENSION = "beyondthevoid:pocket";
+    private static final int ISLAND_Y = 100;
+    private static final int ISLAND_SPACING = 256;
+
+    private PortalTravelHandler() {}
+
+    @SubscribeEvent
+    public static void onPortalClick(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getLevel().isClientSide || event.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND) return;
+        if (!event.getLevel().getBlockState(event.getPos()).is(ModBlocks.VOID_PORTAL.get())) return;
+        if (!(event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player)) return;
+
+        MinecraftServer server = player.server;
+        CompoundTag data = player.getPersistentData().getCompound(TAG);
+        ResourceLocation pocketLocation = ResourceLocation.tryParse(POCKET_DIMENSION);
+        ResourceKey<Level> pocketKey = ResourceKey.create(Registries.DIMENSION, pocketLocation);
+        ServerLevel pocket = server.getLevel(pocketKey);
+        if (pocket == null) {
+            player.displayClientMessage(Component.literal("Измерение подпространства не найдено."), true);
+            event.setCanceled(true);
+            return;
+        }
+
+        if (player.level().dimension().equals(pocketKey)) {
+            returnToSavedPosition(player, server, data);
+        } else {
+            enterPocket(player, pocket, data);
+        }
+        event.setCanceled(true);
+    }
+
+    private static void enterPocket(net.minecraft.server.level.ServerPlayer player, ServerLevel pocket, CompoundTag data) {
+        ServerLevel source = player.serverLevel();
+        BlockPos sourcePos = player.blockPosition();
+        data.putString("return_dimension", source.dimension().location().toString());
+        data.putDouble("return_x", player.getX());
+        data.putDouble("return_y", player.getY());
+        data.putDouble("return_z", player.getZ());
+        data.putFloat("return_yaw", player.getYRot());
+        data.putFloat("return_pitch", player.getXRot());
+
+        BlockPos island = islandOrigin(player.getUUID());
+        if (!data.getBoolean("island_generated")) {
+            generateIsland(pocket, island);
+            data.putBoolean("island_generated", true);
+            data.putInt("island_x", island.getX());
+            data.putInt("island_z", island.getZ());
+        } else {
+            island = new BlockPos(data.getInt("island_x"), ISLAND_Y, data.getInt("island_z"));
+        }
+
+        Entity changed = player.changeDimension(pocket);
+        if (changed != null) {
+            changed.teleportTo(island.getX() + 0.5D, ISLAND_Y + 2.0D, island.getZ() + 0.5D);
+            changed.setYRot(0.0F);
+            changed.setXRot(0.0F);
+        }
+        player.displayClientMessage(Component.literal("Добро пожаловать в своё подпространство."), true);
+    }
+
+    private static void returnToSavedPosition(net.minecraft.server.level.ServerPlayer player, MinecraftServer server, CompoundTag data) {
+        if (!data.contains("return_dimension")) {
+            player.displayClientMessage(Component.literal("Точка возвращения не найдена."), true);
+            return;
+        }
+        ResourceLocation location = ResourceLocation.tryParse(data.getString("return_dimension"));
+        if (location == null) {
+            player.displayClientMessage(Component.literal("Не удалось определить измерение возвращения."), true);
+            return;
+        }
+        ServerLevel destination = server.getLevel(ResourceKey.create(Registries.DIMENSION, location));
+        if (destination == null) {
+            player.displayClientMessage(Component.literal("Измерение возвращения недоступно."), true);
+            return;
+        }
+        Entity changed = player.changeDimension(destination);
+        if (changed != null) {
+            changed.teleportTo(data.getDouble("return_x"), data.getDouble("return_y"), data.getDouble("return_z"));
+            changed.setYRot(data.getFloat("return_yaw"));
+            changed.setXRot(data.getFloat("return_pitch"));
+        }
+    }
+
+    private static BlockPos islandOrigin(UUID uuid) {
+        long most = uuid.getMostSignificantBits();
+        long least = uuid.getLeastSignificantBits();
+        int gridX = (int) (most & 0x1FFFL) - 4096;
+        int gridZ = (int) (least & 0x1FFFL) - 4096;
+        return new BlockPos(gridX * ISLAND_SPACING, ISLAND_Y, gridZ * ISLAND_SPACING);
+    }
+
+    private static void generateIsland(ServerLevel level, BlockPos origin) {
+        // A compact floating island: broad grassy top and progressively narrower stone underside.
+        for (int x = -32; x <= 32; x++) {
+            for (int z = -32; z <= 32; z++) {
+                double distance = Math.sqrt(x * x + z * z);
+                if (distance > 30.0D) continue;
+                int edge = (int) Math.floor((30.0D - distance) / 5.0D);
+                int depth = Math.max(4, Math.min(9, 4 + edge));
+                BlockPos top = origin.offset(x, 0, z);
+                level.setBlock(top, Blocks.GRASS_BLOCK.defaultBlockState(), 3);
+                for (int d = 1; d <= depth; d++) {
+                    BlockState state = d <= 3 ? Blocks.DIRT.defaultBlockState() : Blocks.STONE.defaultBlockState();
+                    level.setBlock(top.below(d), state, 3);
+                }
+            }
+        }
+
+        // The return gate is built into the island so the player can leave at any time.
+        BlockPos gate = origin.offset(8, 0, 0);
+        for (int width = 0; width < 4; width++) {
+            for (int height = 0; height < 5; height++) {
+                boolean border = width == 0 || width == 3 || height == 0 || height == 4;
+                BlockPos pos = gate.offset(width, height, 0);
+                level.setBlock(pos, border ? ModBlocks.SPATIAL_STONE.get().defaultBlockState()
+                    : ModBlocks.VOID_PORTAL.get().defaultBlockState(), 3);
+            }
+        }
+    }
+}
