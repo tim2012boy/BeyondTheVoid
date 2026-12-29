@@ -19,6 +19,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 import java.util.UUID;
+import java.util.Random;
 
 @Mod.EventBusSubscriber(modid = "beyondthevoid")
 public final class PortalTravelHandler {
@@ -117,7 +118,7 @@ public final class PortalTravelHandler {
     }
 
     private static void generateIsland(ServerLevel level, BlockPos origin) {
-        // A compact floating island: broad grassy top and progressively narrower stone underside.
+        // Each player gets a reproducible layout: random details differ, but the island footprint stays 64x64.
         for (int x = -32; x <= 32; x++) {
             for (int z = -32; z <= 32; z++) {
                 double distance = Math.sqrt(x * x + z * z);
@@ -131,6 +132,55 @@ public final class PortalTravelHandler {
                     level.setBlock(top.below(d), state, 3);
                 }
             }
+        }
+
+        // A visible landmark near the center, leaving the spawn point clear.
+        BlockPos heart = origin.offset(0, 0, 5);
+        level.setBlock(heart.below(), Blocks.POLISHED_BLACKSTONE.defaultBlockState(), 3);
+        level.setBlock(heart, Blocks.AMETHYST_BLOCK.defaultBlockState(), 3);
+        level.setBlock(heart.above(), Blocks.SEA_LANTERN.defaultBlockState(), 3);
+
+        Random random = new Random(level.getSeed() ^ origin.getX() * 341873128712L ^ origin.getZ() * 132897987541L);
+        int trees = 3 + random.nextInt(4);
+        for (int i = 0; i < trees; i++) {
+            int x = random.nextInt(41) - 20;
+            int z = random.nextInt(41) - 20;
+            if (x * x + z * z < 100 || (x >= 5 && x <= 12 && Math.abs(z) <= 3)) continue;
+            BlockPos base = origin.offset(x, 1, z);
+            int trunkHeight = 3 + random.nextInt(3);
+            for (int h = 0; h < trunkHeight; h++) {
+                level.setBlock(base.above(h), Blocks.OAK_LOG.defaultBlockState(), 3);
+            }
+            BlockPos crown = base.above(trunkHeight - 1);
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    for (int dy = -1; dy <= 1; dy++) {
+                        if (Math.abs(dx) + Math.abs(dz) + Math.abs(dy) > 4) continue;
+                        BlockPos leaf = crown.offset(dx, dy, dz);
+                        if (level.isEmptyBlock(leaf)) {
+                            level.setBlock(leaf, Blocks.OAK_LEAVES.defaultBlockState(), 3);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Scatter small, deterministic patches of flowers and amethyst to make islands distinct.
+        for (int i = 0; i < 28; i++) {
+            int x = random.nextInt(49) - 24;
+            int z = random.nextInt(49) - 24;
+            if (x * x + z * z > 26 * 26 || x * x + z * z < 90) continue;
+            if (x >= 5 && x <= 12 && Math.abs(z) <= 3) continue;
+            BlockPos spot = origin.offset(x, 1, z);
+            if (!level.isEmptyBlock(spot)) continue;
+            BlockState decoration = switch (random.nextInt(5)) {
+                case 0 -> Blocks.POPPY.defaultBlockState();
+                case 1 -> Blocks.DANDELION.defaultBlockState();
+                case 2 -> Blocks.AZURE_BLUET.defaultBlockState();
+                case 3 -> Blocks.MOSSY_COBBLESTONE.defaultBlockState();
+                default -> Blocks.AMETHYST_BLOCK.defaultBlockState();
+            };
+            level.setBlock(spot, decoration, 3);
         }
 
         // The return gate is built into the island so the player can leave at any time.
