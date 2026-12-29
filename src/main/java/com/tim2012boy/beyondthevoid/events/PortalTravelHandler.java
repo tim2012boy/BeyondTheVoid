@@ -36,7 +36,9 @@ public final class PortalTravelHandler {
         if (!(event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player)) return;
 
         MinecraftServer server = player.server;
-        CompoundTag data = player.getPersistentData().getCompound(TAG);
+        CompoundTag rootData = player.getPersistentData();
+        CompoundTag data = rootData.getCompound(TAG);
+        rootData.put(TAG, data);
         ResourceLocation pocketLocation = ResourceLocation.tryParse(POCKET_DIMENSION);
         ResourceKey<Level> pocketKey = ResourceKey.create(Registries.DIMENSION, pocketLocation);
         ServerLevel pocket = server.getLevel(pocketKey);
