@@ -1,6 +1,7 @@
 package com.tim2012boy.beyondthevoid.events;
 
 import com.tim2012boy.beyondthevoid.registry.ModBlocks;
+import com.tim2012boy.beyondthevoid.data.PocketIslandData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -98,16 +99,21 @@ public final class PortalTravelHandler {
         data.putFloat("return_yaw", player.getYRot());
         data.putFloat("return_pitch", player.getXRot());
 
-        BlockPos island = islandOrigin(ownerId);
-        if (!ownerData.getBoolean("island_generated")) {
+        // Island ownership and generation state are stored in the pocket dimension's SavedData.
+        // Old player data is used to keep already-created islands at their existing coordinates.
+        BlockPos legacyOrigin = ownerData.getBoolean("island_generated")
+            ? new BlockPos(ownerData.getInt("island_x"), ISLAND_Y, ownerData.getInt("island_z"))
+            : null;
+        PocketIslandData islandData = PocketIslandData.get(pocket);
+        BlockPos island = islandData.getOrCreate(ownerId, legacyOrigin);
+        if (!islandData.isGenerated(ownerId)) {
             generateIsland(pocket, island);
-            ownerData.putBoolean("island_generated", true);
-            ownerData.putInt("island_x", island.getX());
-            ownerData.putInt("island_z", island.getZ());
-            ownerRoot.put(TAG, ownerData);
-        } else {
-            island = new BlockPos(ownerData.getInt("island_x"), ISLAND_Y, ownerData.getInt("island_z"));
+            islandData.markGenerated(ownerId);
         }
+        ownerData.putBoolean("island_generated", true);
+        ownerData.putInt("island_x", island.getX());
+        ownerData.putInt("island_z", island.getZ());
+        ownerRoot.put(TAG, ownerData);
 
         data.putString("island_owner", ownerId.toString());
         player.getPersistentData().put(TAG, data);
@@ -148,14 +154,6 @@ public final class PortalTravelHandler {
             changed.setYRot(data.getFloat("return_yaw"));
             changed.setXRot(data.getFloat("return_pitch"));
         }
-    }
-
-    private static BlockPos islandOrigin(UUID uuid) {
-        long most = uuid.getMostSignificantBits();
-        long least = uuid.getLeastSignificantBits();
-        int gridX = (int) (most & 0x1FFFL) - 4096;
-        int gridZ = (int) (least & 0x1FFFL) - 4096;
-        return new BlockPos(gridX * ISLAND_SPACING, ISLAND_Y, gridZ * ISLAND_SPACING);
     }
 
     private static void generateIsland(ServerLevel level, BlockPos origin) {
