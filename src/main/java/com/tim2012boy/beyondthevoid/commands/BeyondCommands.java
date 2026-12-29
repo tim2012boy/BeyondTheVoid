@@ -100,7 +100,7 @@ public final class BeyondCommands {
             UUID id;
             try { id = UUID.fromString(list.getString(i)); }
             catch (IllegalArgumentException ignored) { continue; }
-            ServerPlayer online = owner.getServer().getPlayerList().getPlayer(id);
+            ServerPlayer online = owner.server.getPlayerList().getPlayer(id);
             String name = online == null ? id.toString() : online.getGameProfile().getName();
             source.sendSuccess(() -> Component.literal(" • " + name), false);
         }
