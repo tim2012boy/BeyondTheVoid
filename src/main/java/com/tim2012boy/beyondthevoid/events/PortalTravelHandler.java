@@ -110,7 +110,7 @@ public final class PortalTravelHandler {
         }
 
         data.putString("island_owner", ownerId.toString());
-        rootData.put(TAG, data);
+        player.getPersistentData().put(TAG, data);
 
         Entity changed = player.changeDimension(pocket);
         if (changed != null) {
